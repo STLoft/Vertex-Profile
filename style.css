@@ -1,0 +1,59 @@
+.vapp_settings .inline-drawer-content > * + * {
+    margin-top: 8px;
+}
+
+.vapp_settings .vapp_desc {
+    opacity: 0.8;
+    line-height: 1.4;
+}
+
+.vapp_settings .vapp_actions {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.vapp_settings .menu_button {
+    width: auto;
+    height: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    margin: 0;
+}
+
+.vapp_settings #vapp_save {
+    padding: 6px 12px;
+    gap: 6px;
+}
+
+.vapp_settings #vapp_list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.vapp_settings .vapp_row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 6px;
+}
+
+.vapp_settings .vapp_name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vapp_settings .vapp_del {
+    padding: 4px 8px;
+}
+
+.vapp_settings .vapp_empty {
+    opacity: 0.6;
+}
