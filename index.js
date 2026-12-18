@@ -29,6 +29,35 @@ function isVertex() {
     return ctx().chatCompletionSettings.chat_completion_source === 'vertexai';
 }
 
+/** 늦게 등록되는 커스텀 모델 때문에 비워진 모델 설정과 선택창을 함께 복원한다. */
+function restoreVertexModel(profile) {
+    if (ctx().mainApi !== 'openai' || !isVertex()) return '';
+    if (profile?.mode !== 'cc' || profile.api !== 'vertexai' || profile.exclude?.includes('model')) return '';
+
+    const oai = ctx().chatCompletionSettings;
+    // 수동으로 선택한 모델이 있으면 유지하고, 빈 경우에만 연결 프로필을 사용한다.
+    const model = String(oai.vertexai_model || profile.model || '').trim();
+    if (!model) return '';
+
+    const select = document.getElementById('model_vertexai_select');
+    if (!select) return '';
+    if (![...select.options].some(option => option.value === model)) {
+        const option = document.createElement('option');
+        option.value = model;
+        option.textContent = model;
+        select.appendChild(option);
+    }
+    if (oai.vertexai_model !== model || select.value !== model) {
+        oai.vertexai_model = model;
+        select.value = model;
+        // 네이티브 이벤트로 ST와 Custom Models의 저장 값을 모두 동기화한다.
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        select.value = model;
+        oai.vertexai_model = model;
+    }
+    return model;
+}
+
 /** 현재 화면의 Vertex 설정을 프로필에 저장 */
 async function saveCurrentToProfile(profile, { silent = false } = {}) {
     if (!profile) {
@@ -64,13 +93,16 @@ async function saveCurrentToProfile(profile, { silent = false } = {}) {
 }
 
 /** 프로필 로드 시 저장된 설정 적용 */
-async function applyToProfile(profileName) {
+async function applyToProfile(profileName, { silent = false } = {}) {
     const profile = getProfiles().find(p => p.name === profileName);
     if (!profile) return;
     const data = store().profiles[profile.id];
     if (!data || !isVertex()) return;
 
     const oai = ctx().chatCompletionSettings;
+
+    // 재연결보다 먼저 모델도 복원해야 빈 모델로 첫 요청이 나가지 않는다.
+    restoreVertexModel(profile);
 
     // 인증 모드
     oai.vertexai_auth_mode = data.mode;
@@ -102,7 +134,7 @@ async function applyToProfile(profileName) {
     }
 
     ctx().saveSettingsDebounced();
-    toastr.info(`Vertex: ${data.mode === 'full' ? '풀(서비스 계정)' : '익스프레스'} 모드 적용`, '', { timeOut: 1500 });
+    if (!silent) toastr.info(`Vertex: ${data.mode === 'full' ? '풀(서비스 계정)' : '익스프레스'} 모드 적용`, '', { timeOut: 1500 });
 }
 
 function esc(t) {
@@ -168,4 +200,22 @@ jQuery(() => {
         renderList();
     });
     eventSource.on(eventTypes.CONNECTION_PROFILE_LOADED, (name) => applyToProfile(name));
+
+    // 시작 이후 다른 UI 초기화가 모델을 비워도 실제 요청에 빈 모델을 보내지 않는다.
+    eventSource.on(eventTypes.CHAT_COMPLETION_SETTINGS_READY, (payload) => {
+        if (payload?.chat_completion_source !== 'vertexai' || String(payload.model ?? '').trim()) return;
+        const model = restoreVertexModel(getSelectedProfile());
+        if (model) {
+            payload.model = model;
+            ctx().saveSettingsDebounced();
+        }
+    });
+
+    // 시작 시 연결 관리자는 선택 상태만 복원하고 PROFILE_LOADED를 발생시키지 않는다.
+    // 설정·키·기본 UI가 모두 준비된 뒤 현재 프로필의 인증 설정도 복원한다.
+    eventSource.on(eventTypes.APP_READY, async () => {
+        renderList();
+        const profile = getSelectedProfile();
+        if (profile) await applyToProfile(profile.name, { silent: true });
+    });
 });
